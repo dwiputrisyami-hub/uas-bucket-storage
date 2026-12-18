@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bucket Storage - Cloud Computing UAS</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* Drag active animation */
+        .drag-active {
+            border-color: #0f766e !important;
+            background-color: #f0fdfa !important;
+        }
+        /* Modal animation */
+        @keyframes modalFadeIn {
+            from { opacity: 0; transform: scale(0.96); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .modal-animate {
+            animation: modalFadeIn 0.15s ease-out forwards;
+        }
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        teal: {
+                            700: '#0f766e',
+                            800: '#115e59',
+                            50: '#f0fdfa',
+                            100: '#ccfbf1',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="h-screen flex flex-col md:flex-row overflow-hidden bg-slate-50">
+
+    <!-- Mobile Header -->
+    <div class="md:hidden bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between z-20">
+        <div class="flex items-center gap-2">
+            <i data-lucide="database" class="w-5 h-5 text-teal-700"></i>
+            <span class="font-bold text-slate-900">Bucket Storage</span>
+        </div>
+        <button id="mobileMenuBtn" class="p-2 rounded-lg hover:bg-slate-100 text-slate-600">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+    </div>
+
+    <!-- Sidebar Backdrop (Mobile) -->
+    <div id="sidebarBackdrop" class="fixed inset-0 bg-slate-900/40 z-30 hidden md:hidden" onclick="toggleMobileSidebar()"></div>
+
+    <!-- Sidebar Kiri -->
+    <aside id="sidebar" class="fixed md:static inset-y-0 left-0 w-72 bg-white border-r border-slate-200 flex flex-col z-40 transform -translate-x-full md:translate-x-0 transition-transform duration-200 ease-in-out">
+        <!-- Header Sidebar -->
+        <div class="p-5 pb-4">
+            <div class="flex items-center justify-between mb-4">
+                <h1 class="text-xl font-bold text-slate-900 flex items-center gap-2">
+                    <i data-lucide="cloud" class="w-6 h-6 text-teal-700"></i>
+                    Bucket Storage
+                </h1>
+                <button class="md:hidden p-1 text-slate-400 hover:text-slate-600" onclick="toggleMobileSidebar()">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <button onclick="openCreateBucketModal()" class="w-full bg-teal-700 hover:bg-teal-800 text-white font-medium py-2.5 px-4 rounded-lg shadow-sm transition flex items-center justify-center gap-2 text-sm">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                Buat bucket
+            </button>
+        </div>
+
+        <!-- Daftar Bucket -->
+        <div class="flex-1 overflow-y-auto px-3 py-1 space-y-1" id="bucketList">
+            <!-- Diisi oleh JavaScript -->
+        </div>
+
+        <!-- Footer Sidebar: Ringkasan Penyimpanan & Reset -->
+        <div class="p-4 border-t border-slate-200 bg-slate-50/60">
+            <p class="text-xs text-slate-600 font-medium mb-2" id="storageSummary">
+                Total terpakai: 0 B di 0 bucket
+            </p>
+            <div class="flex items-center justify-between pt-2 border-t border-slate-200/70">
+                <span class="text-[11px] text-slate-400">Simulasi UAS CC</span>
+                <button onclick="openResetConfirmModal()" class="text-[11px] text-slate-500 hover:text-teal-700 underline underline-offset-2 transition">
+                    Reset Data Demo
+                </button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Area Utama Kanan -->
+    <main class="flex-1 flex flex-col min-w-0 overflow-hidden bg-slate-50">
+        <!-- Header Toolbar -->
+        <header class="bg-white border-b border-slate-200 px-4 sm:px-6 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+            <!-- Breadcrumb -->
+            <div class="flex items-center flex-wrap gap-1.5 text-lg font-semibold text-teal-700 min-w-0" id="breadcrumbContainer">
+                <!-- Diisi oleh JavaScript -->
+            </div>
+
+            <!-- Action Controls -->
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- Search Input + Toggle -->
+                <div class="relative flex items-center flex-1 sm:flex-initial min-w-[200px]">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none"></i>
+                    <input
+                        type="text"
+                        id="searchInput"
+                        placeholder="Cari nama..."
+                        oninput="handleSearch(this.value)"
+                        class="w-full sm:w-56 pl-9 pr-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700 transition"
+                    >
+                </div>
+
+                <!-- Scope pencarian (Semua bucket vs Bucket aktif) -->
+                <label class="hidden sm:inline-flex items-center gap-1.5 text-xs text-slate-600 bg-slate-100 px-2.5 py-2 rounded-lg cursor-pointer select-none hover:bg-slate-200/70 transition" title="Cari di seluruh bucket">
+                    <input type="checkbox" id="searchAllToggle" onchange="renderContent()" class="rounded text-teal-700 focus:ring-teal-700">
+                    <span>Semua bucket</span>
+                </label>
+
+                <button onclick="openCreateFolderModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition">
+                    <i data-lucide="folder-plus" class="w-4 h-4 text-slate-500"></i>
+                    <span>Folder baru</span>
+                </button>
+
+                <button onclick="triggerFileUpload()" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-lg shadow-sm transition">
+                    <i data-lucide="upload" class="w-4 h-4"></i>
+                    <span>Unggah file</span>
+                </button>
+
+                <button onclick="openDeleteBucketModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-red-600 bg-white border border-red-200 hover:bg-red-50 rounded-lg transition">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    <span>Hapus bucket</span>
+                </button>
+
+                <!-- Hidden File Input -->
+                <input type="file" id="fileInput" class="hidden" multiple accept=".pdf,.docx,.xlsx,.jpg,.jpeg" onchange="handleFileSelect(event)">
+            </div>
+        </header>
+
+        <!-- Konten Utama Scrollable -->
+        <div class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+            <!-- Mobile Search All Toggle -->
+            <div class="sm:hidden flex items-center justify-between text-xs text-slate-600 bg-white px-3 py-2 rounded-lg border border-slate-200">
+                <span>Cakupan pencarian</span>
+                <label class="inline-flex items-center gap-1.5 font-medium">
+                    <input type="checkbox" id="searchAllToggleMobile" onchange="syncSearchAllToggle(this.checked)" class="rounded text-teal-700 focus:ring-teal-700">
+                    <span>Cari di semua bucket</span>
+                </label>
+            </div>
+
+            <!-- Area Drag & Drop Upload -->
+            <div
+                id="dropZone"
+                onclick="triggerFileUpload()"
+                class="border-2 border-dashed border-slate-300 bg-slate-100/70 hover:bg-slate-100 hover:border-teal-700/60 rounded-xl px-6 py-5 text-center cursor-pointer transition select-none"
+            >
+                <p class="text-sm text-slate-600">
+                    Seret file ke sini untuk mengunggah ke <span class="font-semibold text-slate-900" id="dropZonePath">bucket-akademik/</span>
+                </p>
+                <p class="text-xs text-slate-400 mt-1">
+                    Format didukung: PDF, DOCX, XLSX, JPG/JPEG
+                </p>
+            </div>
+
+            <!-- Status Pencarian jika aktif -->
+            <div id="searchStatusBanner" class="hidden items-center justify-between bg-teal-50 border border-teal-200 text-teal-900 px-4 py-2.5 rounded-lg text-sm">
+                <span id="searchStatusText">Menampilkan hasil pencarian...</span>
+                <button onclick="clearSearch()" class="text-xs font-semibold text-teal-700 hover:underline">Reset pencarian</button>
+            </div>
+
+            <!-- Daftar Folder & File -->
+            <div id="contentArea" class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+                <!-- Diisi oleh JavaScript -->
+            </div>
+        </div>
+    </main>
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+    <!-- Modal: Buat Bucket Baru -->
+    <div id="createBucketModal" class="fixed inset-0 bg-slate-900/50 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6 modal-animate">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-slate-900">Buat bucket baru</h3>
+                <button onclick="closeModal('createBucketModal')" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form onsubmit="submitCreateBucket(event)">
+                <label class="block text-sm font-medium text-slate-700 mb-1.5">Nama bucket</label>
+                <input
+                    type="text"
+                    id="newBucketName"
+                    placeholder="contoh: bucket-keuangan"
+                    class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                    autocomplete="off"
+                >
+                <p class="text-xs text-slate-500 mt-1.5">Gunakan huruf kecil, angka, dan tanda strip (-) saja. Tanpa spasi.</p>
+                <p id="bucketNameError" class="text-xs text-red-600 mt-1.5 hidden"></p>
+                <div class="flex justify-end gap-2 mt-6">
+                    <button type="button" onclick="closeModal('createBucketModal')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition">Batal</button>
+                    <button type="submit" class="px-4 py-2 text-sm font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition">Buat bucket</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Buat Folder Baru -->
+    <div id="createFolderModal" class="fixed inset-0 bg-slate-900/50 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6 modal-animate">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-slate-900">Folder baru</h3>
+                <button onclick="closeModal('createFolderModal')" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form onsubmit="submitCreateFolder(event)">
+                <label class="block text-sm font-medium text-slate-700 mb-1.5">Nama folder</label>
+                <input
+                    type="text"
+                    id="newFolderName"
+                    placeholder="contoh: Data_Alumni"
+                    class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                    autocomplete="off"
+                >
+                <p class="text-xs text-slate-500 mt-1.5">Folder akan dibuat di dalam <span class="font-semibold text-slate-700" id="createFolderLocation"></span>.</p>
+                <p id="folderNameError" class="text-xs text-red-600 mt-1.5 hidden"></p>
+                <div class="flex justify-end gap-2 mt-6">
+                    <button type="button" onclick="closeModal('createFolderModal')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition">Batal</button>
+                    <button type="submit" class="px-4 py-2 text-sm font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition">Buat folder</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Konfirmasi Hapus Bucket -->
+    <div id="deleteBucketModal" class="fixed inset-0 bg-slate-900/50 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6 modal-animate">
+            <div class="flex items-start gap-3 mb-4">
+                <div class="p-2 bg-red-100 text-red-600 rounded-lg shrink-0">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h3 class="text-lg font-bold text-slate-900">Hapus bucket?</h3>
+                    <p class="text-sm text-slate-600 mt-1">
+                        Anda yakin ingin menghapus bucket <span class="font-semibold text-slate-900" id="deleteBucketTarget"></span> beserta seluruh folder dan file di dalamnya? Tindakan ini tidak dapat dibatalkan.
+                    </p>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 mt-6">
+                <button onclick="closeModal('deleteBucketModal')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition">Batal</button>
+                <button onclick="confirmDeleteBucket()" class="px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg transition">Ya, hapus bucket</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Konfirmasi Reset Data Demo -->
+    <div id="resetDemoModal" class="fixed inset-0 bg-slate-900/50 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6 modal-animate">
+            <div class="flex items-start gap-3 mb-4">
+                <div class="p-2 bg-amber-100 text-amber-600 rounded-lg shrink-0">
+                    <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h3 class="text-lg font-bold text-slate-900">Reset data demo?</h3>
+                    <p class="text-sm text-slate-600 mt-1">
+                        Semua perubahan akan dihapus dan dikembalikan ke 5 bucket awal lengkap dengan folder dan file contoh untuk demo UAS.
+                    </p>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 mt-6">
+                <button onclick="closeModal('resetDemoModal')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition">Batal</button>
+                <button onclick="confirmResetDemo()" class="px-4 py-2 text-sm font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition">Reset sekarang</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Preview / Detail File -->
+    <div id="previewModal" class="fixed inset-0 bg-slate-900/50 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-xl max-w-lg w-full p-6 modal-animate">
+            <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div id="previewIconBox" class="p-2 rounded-lg bg-slate-100 text-slate-700 shrink-0"></div>
+                    <h3 class="text-base font-bold text-slate-900 truncate" id="previewFileName">nama-file.pdf</h3>
+                </div>
+                <button onclick="closeModal('previewModal')" class="text-slate-400 hover:text-slate-600 p-1 shrink-0">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div id="previewContent" class="mb-5">
+                <!-- Diisi preview gambar atau info dokumen -->
+            </div>
+
+            <div class="bg-slate-50 rounded-lg p-3.5 text-xs space-y-2 border border-slate-200/70">
+                <div class="flex justify-between">
+                    <span class="text-slate-500">Lokasi Path</span>
+                    <span class="font-medium text-slate-800 text-right break-all ml-4" id="previewPath">-</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-500">Tipe File</span>
+                    <span class="font-medium text-slate-800 uppercase" id="previewType">-</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-500">Ukuran</span>
+                    <span class="font-medium text-slate-800" id="previewSize">-</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-500">Tanggal Unggah</span>
+                    <span class="font-medium text-slate-800" id="previewDate">-</span>
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-2 mt-5">
+                <button onclick="closeModal('previewModal')" class="px-4 py-2 text-sm font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // KONSTANTA & DATA AWAL (DEMO SESUAI SOAL UAS)
+        // ============================================================
+        const STORAGE_KEY = 'unpam_cloud_bucket_storage_v1';
+        const ALLOWED_EXTENSIONS = ['pdf', 'docx', 'xlsx', 'jpg', 'jpeg'];
+
+        // Menyimpan Object URL sementara untuk file yang baru di-upload di sesi ini
+        const sessionBlobUrls = new Map();
+
+        function createInitialDemoData() {
+            return {
+                buckets: [
+                    {
+                        name: 'bucket-akademik',
+                        createdAt: '2026-11-20',
+                        folders: [
+                            { name: 'Data_Mahasiswa', createdAt: '2026-11-20' },
+                            { name: 'Data_Nilai', createdAt: '2026-11-20' },
+                            { name: 'Kartu_Rencana_Studi', createdAt: '2026-11-20' },
+                            { name: 'Transkrip_Nilai', createdAt: '2026-11-20' }
+                        ],
+                        files: [
+                            {
+                                id: 'f-ak-1',
+                                name: 'daftar_mhs_2026.xlsx',
+                                folder: 'Data_Mahasiswa',
+                                size: 245760,
+                                type: 'xlsx',
+                                uploadedAt: '2026-11-20 09:15'
+                            },
+                            {
+                                id: 'f-ak-2',
+                                name: 'biodata_angkatan_24.pdf',
+                                folder: 'Data_Mahasiswa',
+                                size: 512000,
+                                type: 'pdf',
+                                uploadedAt: '2026-11-20 09:20'
+                            },
+                            {
+                                id: 'f-ak-3',
+                                name: 'rekap_nilai_gasal.xlsx',
+                                folder: 'Data_Nilai',
+                                size: 184320,
+                                type: 'xlsx',
+                                uploadedAt: '2026-11-21 10:05'
+                            },
+                            {
+                                id: 'f-ak-4',
+                                name: 'krs_semester_5.pdf',
+                                folder: 'Kartu_Rencana_Studi',
+                                size: 320512,
+                                type: 'pdf',
+                                uploadedAt: '2026-11-22 13:40'
+                            },
+                            {
+                                id: 'f-ak-5',
+                                name: 'transkrip_sementara.pdf',
+                                folder: 'Transkrip_Nilai',
+                                size: 410624,
+                                type: 'pdf',
+                                uploadedAt: '2026-11-23 15:12'
+                            }
+                        ]
+                    },
+                    {
+                        name: 'bucket-dosen',
+                        createdAt: '2026-11-20',
+                        folders: [
+                            { name: 'Data_Dosen', createdAt: '2026-11-20' },
+                            { name: 'RPS', createdAt: '2026-11-20' },
+                            { name: 'Materi_Pengajaran', createdAt: '2026-11-20' }
+                        ],
+                        files: [
+                            {
+                                id: 'f-ds-1',
+                                name: 'profil_dosen_si.pdf',
+                                folder: 'Data_Dosen',
+                                size: 614400,
+                                type: 'pdf',
+                                uploadedAt: '2026-11-20 11:00'
+                            },
+                            {
+                                id: 'f-ds-2',
+                                name: 'rps_cloud_computing.docx',
+                                folder: 'RPS',
+                                size: 286720,
+                                type: 'docx',
+                                uploadedAt: '2026-11-21 14:30'
+                            },
+                            {
+                                id: 'f-ds-3',
+                                name: 'modul_praktikum_cc.pdf',
+                                folder: 'Materi_Pengajaran',
+                                size: 1258291,
+                                type: 'pdf',
+                                uploadedAt: '2026-11-22 08:45'
+                            }
+                        ]
+                    },
+                    {
+                        name: 'bucket-materi',
+                        createdAt: '2026-11-20',
+                        folders: [
+                            { name: 'Pertemuan_1_7', createdAt: '2026-11-20' },
+                            { name: 'Pertemuan_8_14', createdAt: '2026-11-20' },
+                            { name: 'Modul_Praktikum', createdAt: '2026-11-20' }
+                        ],
+                        files: [
+                            {
+                                id: 'f-mt-1',
+                                name: 'pengantar_cloud.pdf',
+                                folder: 'Pertemuan_1_7',
+                                size: 943718,
+                                type: 'pdf',
+                                uploadedAt: '2026-11-20 13:10'
+                            },
+                            {
+                                id: 'f-mt-2',
+                                name: 'arsitektur_iaas_paas.pdf',
+                                folder: 'Pertemuan_8_14',
+                                size: 1122304,
+                                type: 'pdf',
+                                uploadedAt: '2026-11-24 10:22'
+                            },
+                            {
+                                id: 'f-mt-3',
+                                name: 'panduan_deploy.docx',
+                                folder: 'Modul_Praktikum',
+                                size: 358400,
+                                type: 'docx',
+                                uploadedAt: '2026-11-25 16:05'
+                            }
+                        ]
+                    },
+                    {
+                        name: 'bucket-administrasi',
+                        createdAt: '2026-11-20',
+                        folders: [
+                            { name: 'Surat_Resmi', createdAt: '2026-11-20' },
+                            { name: 'Jadwal_Ujian', createdAt: '2026-11-20' },
+                            { name: 'Dokumen_Akademik', createdAt: '2026-11-20' }
+                        ],
+                        files: [
+                            {
+                                id: 'f-ad-1',
+                                name: 'jadwal_uas_2026.pdf',
+                                folder: 'Jadwal_Ujian',
+                                size: 298496,
+                                type: 'pdf',
+                                uploadedAt: '2026-11-25 09:00'
+                            },
+                            {
+                                id: 'f-ad-2',
+                                name: 'surat_tugas_panitia.docx',
+                                folder: 'Surat_Resmi',
+                                size: 174080,
+                                type: 'docx',
+                                uploadedAt: '2026-11-26 11:18'
+                            },
+                            {
+                                id: 'f-ad-3',
+                                name: 'absensi_ujian.xlsx',
+                                folder: 'Dokumen_Akademik',
+                                size: 153600,
+                                type: 'xlsx',
+                                uploadedAt: '2026-11-27 14:50'
+                            }
+                        ]
+                    },
+                    {
+                        name: 'bucket-arsip',
+                        createdAt: '2026-11-20',
+                        folders: [
+                            { name: 'Arsip_2025', createdAt: '2026-11-20' },
+                            { name: 'Arsip_2026', createdAt: '2026-11-20' },
+                            { name: 'Dokumentasi', createdAt: '2026-11-20' }
+                        ],
+                        files: [
+                            {
+                                id: 'f-ar-1',
+                                name: 'laporan_akhir_2025.pdf',
+                                folder: 'Arsip_2025',
+                                size: 1843200,
+                                type: 'pdf',
+                                uploadedAt: '2026-11-20 15:30'
+                            },
+                            {
+                                id: 'f-ar-2',
+                                name: 'dok_wisuda.jpg',
+                                folder: 'Dokumentasi',
+                                size: 786432,
+                                type: 'jpg',
+                                uploadedAt: '2026-11-21 12:15'
+                            },
+                            {
+                                id: 'f-ar-3',
+                                name: 'rekap_arsip_2026.xlsx',
+                                folder: 'Arsip_2026',
+                                size: 225280,
+                                type: 'xlsx',
+                                uploadedAt: '2026-11-28 08:40'
+                            }
+                        ]
+                    }
+                ]
+            };
+        }
+
+        // State Aplikasi
+        let state = loadState();
+        let activeBucketName = state.buckets.length > 0 ? state.buckets[0].name : null;
+        let activeFolder = ''; // '' berarti root bucket
+        let searchQuery = '';
+
+        // ============================================================
+        // UTILITAS STATE & LOCALSTORAGE
+        // ============================================================
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && Array.isArray(parsed.buckets)) {
+                        return parsed;
+                    }
+                }
+            } catch (e) {
+                console.warn('Gagal memuat localStorage:', e);
+            }
+            const demo = createInitialDemoData();
+            saveStateToStorage(demo);
+            return demo;
+        }
+
+        function saveStateToStorage(data = state) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+            } catch (e) {
+                showToast('Penyimpanan browser penuh, metadata tetap di sesi.', 'error');
+            }
+        }
+
+        function getActiveBucket() {
+            return state.buckets.find(b => b.name === activeBucketName) || null;
+        }
+
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(i === 0 ? 0 : 1)) + ' ' + sizes[i];
+        }
+
+        function formatNow() {
+            const d = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        // ============================================================
+        // RENDER UI
+        // ============================================================
+        function renderAll() {
+            renderSidebar();
+            renderHeaderAndDropZone();
+            renderContent();
+            lucide.createIcons();
+        }
+
+        function renderSidebar() {
+            const listEl = document.getElementById('bucketList');
+            const summaryEl = document.getElementById('storageSummary');
+
+            if (state.buckets.length === 0) {
+                listEl.innerHTML = `<div class="text-xs text-slate-400 text-center py-6">Belum ada bucket.<br>Klik "Buat bucket" untuk mulai.</div>`;
+                summaryEl.textContent = 'Total terpakai: 0 B di 0 bucket';
+                return;
+            }
+
+            let totalBytes = 0;
+            listEl.innerHTML = state.buckets.map(bucket => {
+                const fileCount = bucket.files.length;
+                const bucketBytes = bucket.files.reduce((acc, f) => acc + (f.size || 0), 0);
+                totalBytes += bucketBytes;
+
+                const isActive = bucket.name === activeBucketName;
+                const classes = isActive
+                    ? 'bg-teal-50 text-teal-800 font-semibold'
+                    : 'text-slate-700 hover:bg-slate-100 font-medium';
+
+                return `
+                    <button
+                        onclick="selectBucket('${escapeHtml(bucket.name)}')"
+                        class="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm transition text-left ${classes}"
+                    >
+                        <span class="truncate pr-2">${escapeHtml(bucket.name)}</span>
+                        <span class="text-xs ${isActive ? 'text-teal-700' : 'text-slate-400'} tabular-nums shrink-0">${fileCount}</span>
+                    </button>
+                `;
+            }).join('');
+
+            summaryEl.textContent = `Total terpakai: ${formatBytes(totalBytes)} di ${state.buckets.length} bucket`;
+        }
+
+        function renderHeaderAndDropZone() {
+            const bcEl = document.getElementById('breadcrumbContainer');
+            const dropPathEl = document.getElementById('dropZonePath');
+            const bucket = getActiveBucket();
+
+            if (!bucket) {
+                bcEl.innerHTML = `<span class="text-slate-400">Tidak ada bucket dipilih</span>`;
+                dropPathEl.textContent = '—';
+                return;
+            }
+
+            if (activeFolder) {
+                bcEl.innerHTML = `
+                    <button onclick="selectFolder('')" class="hover:underline text-teal-700/80 hover:text-teal-800 transition truncate">${escapeHtml(bucket.name)}</button>
+                    <span class="text-slate-400 font-normal">/</span>
+                    <span class="text-teal-700 truncate">${escapeHtml(activeFolder)}</span>
+                `;
+                dropPathEl.textContent = `${bucket.name}/${activeFolder}/`;
+            } else {
+                bcEl.innerHTML = `<span class="truncate">${escapeHtml(bucket.name)}</span>`;
+                dropPathEl.textContent = `${bucket.name}/`;
+            }
+        }
+
+        function getFileVisual(ext) {
+            const e = (ext || '').toLowerCase();
+            if (e === 'pdf') return { icon: 'file-text', bg: 'bg-red-50', text: 'text-red-600' };
+            if (e === 'docx' || e === 'doc') return { icon: 'file-type-2', bg: 'bg-blue-50', text: 'text-blue-600' };
+            if (e === 'xlsx' || e === 'xls') return { icon: 'file-spreadsheet', bg: 'bg-emerald-50', text: 'text-emerald-600' };
+            if (e === 'jpg' || e === 'jpeg' || e === 'png') return { icon: 'image', bg: 'bg-purple-50', text: 'text-purple-600' };
+            return { icon: 'file', bg: 'bg-slate-100', text: 'text-slate-600' };
+        }
+
+        function renderContent() {
+            const contentEl = document.getElementById('contentArea');
+            const statusBanner = document.getElementById('searchStatusBanner');
+            const statusText = document.getElementById('searchStatusText');
+            const searchAll = document.getElementById('searchAllToggle').checked;
+            const bucket = getActiveBucket();
+
+            if (!bucket) {
+                statusBanner.classList.add('hidden');
+                contentEl.innerHTML = `
+                    <div class="py-16 px-4 text-center">
+                        <i data-lucide="database" class="w-10 h-10 text-slate-300 mx-auto mb-3"></i>
+                        <p class="text-sm text-slate-500">Pilih atau buat bucket baru di sidebar sebelah kiri.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            const q = searchQuery.trim().toLowerCase();
+            let foldersToShow = [];
+            let filesToShow = [];
+
+            if (q) {
+                statusBanner.classList.remove('hidden');
+                statusBanner.classList.add('flex');
+
+                if (searchAll) {
+                    state.buckets.forEach(b => {
+                        b.folders.forEach(f => {
+                            if (f.name.toLowerCase().includes(q)) {
+                                foldersToShow.push({ ...f, bucketName: b.name });
+                            }
+                        });
+                        b.files.forEach(file => {
+                            if (file.name.toLowerCase().includes(q)) {
+                                filesToShow.push({ ...file, bucketName: b.name });
+                            }
+                        });
+                    });
+                    statusText.innerHTML = `Hasil pencarian "<strong>${escapeHtml(searchQuery)}</strong>" di <strong>semua bucket</strong> (${foldersToShow.length + filesToShow.length} item)`;
+                } else {
+                    bucket.folders.forEach(f => {
+                        if (f.name.toLowerCase().includes(q)) {
+                            foldersToShow.push({ ...f, bucketName: bucket.name });
+                        }
+                    });
+                    bucket.files.forEach(file => {
+                        if (file.name.toLowerCase().includes(q)) {
+                            filesToShow.push({ ...file, bucketName: bucket.name });
+                        }
+                    });
+                    statusText.innerHTML = `Hasil pencarian "<strong>${escapeHtml(searchQuery)}</strong>" di <strong>${escapeHtml(bucket.name)}</strong> (${foldersToShow.length + filesToShow.length} item)`;
+                }
+            } else {
+                statusBanner.classList.add('hidden');
+                statusBanner.classList.remove('flex');
+
+                if (activeFolder === '') {
+                    foldersToShow = bucket.folders.map(f => ({ ...f, bucketName: bucket.name }));
+                    filesToShow = bucket.files.filter(file => !file.folder).map(file => ({ ...file, bucketName: bucket.name }));
+                } else {
+                    foldersToShow = [];
+                    filesToShow = bucket.files.filter(file => file.folder === activeFolder).map(file => ({ ...file, bucketName: bucket.name }));
+                }
+            }
+
+            // Empty State
+            if (foldersToShow.length === 0 && filesToShow.length === 0) {
+                const msg = q
+                    ? `Tidak ada folder atau file yang cocok dengan "${escapeHtml(searchQuery)}".`
+                    : 'Folder ini kosong. Unggah file atau buat folder baru.';
+                contentEl.innerHTML = `
+                    <div class="py-12 px-6 text-center text-sm text-slate-500">
+                        ${msg}
+                    </div>
+                `;
+                return;
+            }
+
+            // Tombol Kembali jika sedang di dalam folder (dan tidak sedang search)
+            let rowsHtml = '';
+            if (!q && activeFolder !== '') {
+                rowsHtml += `
+                    <tr onclick="selectFolder('')" class="hover:bg-slate-50 cursor-pointer border-b border-slate-100 transition">
+                        <td class="py-3 px-4" colspan="4">
+                            <div class="flex items-center gap-3 text-sm font-medium text-teal-700">
+                                <i data-lucide="corner-left-up" class="w-4 h-4"></i>
+                                <span>Kembali ke /${escapeHtml(bucket.name)}</span>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }
+
+            // Render Folders
+            foldersToShow.forEach(folder => {
+                const targetBucket = state.buckets.find(b => b.name === folder.bucketName);
+                const countInFolder = targetBucket ? targetBucket.files.filter(f => f.folder === folder.name).length : 0;
+                const locationHint = (q && searchAll)
+                    ? `<span class="text-xs text-slate-400 font-normal ml-1.5">di ${escapeHtml(folder.bucketName)}/</span>`
+                    : '';
+
+                rowsHtml += `
+                    <tr class="hover:bg-slate-50/90 border-b border-slate-100 last:border-b-0 transition group">
+                        <td class="py-3 px-4">
+                            <button onclick="openFolderFromList('${escapeHtml(folder.bucketName)}', '${escapeHtml(folder.name)}')" class="flex items-center gap-3 text-left w-full">
+                                <div class="p-2 rounded-lg bg-amber-50 text-amber-500 shrink-0">
+                                    <i data-lucide="folder" class="w-4 h-4 fill-amber-100"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="text-sm font-semibold text-slate-800 group-hover:text-teal-700 transition truncate">
+                                        ${escapeHtml(folder.name)}${locationHint}
+                                    </div>
+                                    <div class="text-xs text-slate-400 sm:hidden">${countInFolder} file</div>
+                                </div>
+                            </button>
+                        </td>
+                        <td class="py-3 px-4 text-xs text-slate-500 hidden sm:table-cell">Folder</td>
+                        <td class="py-3 px-4 text-xs text-slate-500 hidden md:table-cell">${countInFolder} item</td>
+                        <td class="py-3 px-4 text-right whitespace-nowrap">
+                            <button
+                                onclick="deleteFolder('${escapeHtml(folder.bucketName)}', '${escapeHtml(folder.name)}')"
+                                class="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
+                                title="Hapus folder"
+                            >
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            // Render Files
+            filesToShow.forEach(file => {
+                const vis = getFileVisual(file.type);
+                const pathLabel = file.folder ? `${file.bucketName}/${file.folder}` : `${file.bucketName}`;
+                const locationHint = q
+                    ? `<div class="text-[11px] text-slate-400 truncate">${escapeHtml(pathLabel)}/</div>`
+                    : '';
+
+                rowsHtml += `
+                    <tr class="hover:bg-slate-50/90 border-b border-slate-100 last:border-b-0 transition group">
+                        <td class="py-3 px-4">
+                            <button onclick="openPreview('${escapeHtml(file.bucketName)}', '${escapeHtml(file.id)}')" class="flex items-center gap-3 text-left w-full">
+                                <div class="p-2 rounded-lg ${vis.bg} ${vis.text} shrink-0">
+                                    <i data-lucide="${vis.icon}" class="w-4 h-4"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="text-sm font-medium text-slate-800 group-hover:text-teal-700 transition truncate">
+                                        ${escapeHtml(file.name)}
+                                    </div>
+                                    ${locationHint}
+                                    <div class="text-xs text-slate-400 sm:hidden">${formatBytes(file.size)} &bull; ${escapeHtml(file.type).toUpperCase()}</div>
+                                </div>
+                            </button>
+                        </td>
+                        <td class="py-3 px-4 text-xs text-slate-500 uppercase font-medium hidden sm:table-cell">${escapeHtml(file.type)}</td>
+                        <td class="py-3 px-4 text-xs text-slate-500 tabular-nums hidden md:table-cell">${formatBytes(file.size)}</td>
+                        <td class="py-3 px-4 text-right whitespace-nowrap">
+                            <div class="inline-flex items-center gap-1">
+                                <button
+                                    onclick="openPreview('${escapeHtml(file.bucketName)}', '${escapeHtml(file.id)}')"
+                                    class="p-1.5 text-slate-400 hover:text-teal-700 hover:bg-teal-50 rounded-lg transition"
+                                    title="Lihat detail / preview"
+                                >
+                                    <i data-lucide="eye" class="w-4 h-4"></i>
+                                </button>
+                                <button
+                                    onclick="deleteFile('${escapeHtml(file.bucketName)}', '${escapeHtml(file.id)}')"
+                                    class="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
+                                    title="Hapus file"
+                                >
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            contentEl.innerHTML = `
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50/80 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                                <th class="py-2.5 px-4">Nama</th>
+                                <th class="py-2.5 px-4 hidden sm:table-cell w-28">Tipe</th>
+                                <th class="py-2.5 px-4 hidden md:table-cell w-32">Ukuran</th>
+                                <th class="py-2.5 px-4 text-right w-24">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rowsHtml}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+            lucide.createIcons();
+        }
+
+        // ============================================================
+        // NAVIGASI & AKSI BUCKET / FOLDER
+        // ============================================================
+        function selectBucket(name) {
+            activeBucketName = name;
+            activeFolder = '';
+            closeMobileSidebar();
+            renderAll();
+        }
+
+        function selectFolder(folderName) {
+            activeFolder = folderName;
+            renderAll();
+        }
+
+        function openFolderFromList(bucketName, folderName) {
+            activeBucketName = bucketName;
+            activeFolder = folderName;
+            if (searchQuery) {
+                clearSearch();
+            } else {
+                renderAll();
+            }
+        }
+
+        function openCreateBucketModal() {
+            document.getElementById('newBucketName').value = '';
+            document.getElementById('bucketNameError').classList.add('hidden');
+            openModal('createBucketModal');
+            setTimeout(() => document.getElementById('newBucketName').focus(), 50);
+        }
+
+        function submitCreateBucket(e) {
+            e.preventDefault();
+            const input = document.getElementById('newBucketName');
+            const errEl = document.getElementById('bucketNameError');
+            const name = input.value.trim();
+
+            if (!/^[a-z0-9-]+$/.test(name) || name.length < 3) {
+                errEl.textContent = 'Nama bucket minimal 3 karakter, hanya boleh huruf kecil, angka, dan tanda strip (-).';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            if (state.buckets.some(b => b.name === name)) {
+                errEl.textContent = `Bucket "${name}" sudah ada. Gunakan nama lain.`;
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            state.buckets.push({
+                name,
+                createdAt: formatNow().split(' ')[0],
+                folders: [],
+                files: []
+            });
+            saveStateToStorage();
+            activeBucketName = name;
+            activeFolder = '';
+            closeModal('createBucketModal');
+            renderAll();
+            showToast(`Bucket "${name}" berhasil dibuat.`, 'success');
+        }
+
+        function openDeleteBucketModal() {
+            const bucket = getActiveBucket();
+            if (!bucket) return;
+            document.getElementById('deleteBucketTarget').textContent = bucket.name;
+            openModal('deleteBucketModal');
+        }
+
+        function confirmDeleteBucket() {
+            const bucket = getActiveBucket();
+            if (!bucket) return;
+            const deletedName = bucket.name;
+            state.buckets = state.buckets.filter(b => b.name !== deletedName);
+            saveStateToStorage();
+            activeBucketName = state.buckets.length > 0 ? state.buckets[0].name : null;
+            activeFolder = '';
+            closeModal('deleteBucketModal');
+            renderAll();
+            showToast(`Bucket "${deletedName}" telah dihapus.`, 'success');
+        }
+
+        function openCreateFolderModal() {
+            const bucket = getActiveBucket();
+            if (!bucket) {
+                showToast('Pilih atau buat bucket terlebih dahulu.', 'error');
+                return;
+            }
+            document.getElementById('newFolderName').value = '';
+            document.getElementById('folderNameError').classList.add('hidden');
+            document.getElementById('createFolderLocation').textContent = bucket.name + '/';
+            openModal('createFolderModal');
+            setTimeout(() => document.getElementById('newFolderName').focus(), 50);
+        }
+
+        function submitCreateFolder(e) {
+            e.preventDefault();
+            const bucket = getActiveBucket();
+            if (!bucket) return;
+
+            const input = document.getElementById('newFolderName');
+            const errEl = document.getElementById('folderNameError');
+            const name = input.value.trim().replace(/\s+/g, '_');
+
+            if (!name) {
+                errEl.textContent = 'Nama folder tidak boleh kosong.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            if (bucket.folders.some(f => f.name.toLowerCase() === name.toLowerCase())) {
+                errEl.textContent = `Folder "${name}" sudah ada di bucket ini.`;
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            bucket.folders.push({ name, createdAt: formatNow().split(' ')[0] });
+            saveStateToStorage();
+            closeModal('createFolderModal');
+            activeFolder = '';
+            renderAll();
+            showToast(`Folder "${name}" berhasil dibuat di ${bucket.name}.`, 'success');
+        }
+
+        function deleteFolder(bucketName, folderName) {
+            const bucket = state.buckets.find(b => b.name === bucketName);
+            if (!bucket) return;
+            bucket.folders = bucket.folders.filter(f => f.name !== folderName);
+            bucket.files = bucket.files.filter(f => f.folder !== folderName);
+            if (activeBucketName === bucketName && activeFolder === folderName) {
+                activeFolder = '';
+            }
+            saveStateToStorage();
+            renderAll();
+            showToast(`Folder "${folderName}" dihapus.`, 'success');
+        }
+
+        function deleteFile(bucketName, fileId) {
+            const bucket = state.buckets.find(b => b.name === bucketName);
+            if (!bucket) return;
+            const target = bucket.files.find(f => f.id === fileId);
+            if (!target) return;
+            bucket.files = bucket.files.filter(f => f.id !== fileId);
+            saveStateToStorage();
+            renderAll();
+            showToast(`File "${target.name}" dihapus.`, 'success');
+        }
+
+        // ============================================================
+        // UPLOAD FILE (TOMBOL & DRAG-AND-DROP)
+        // ============================================================
+        function triggerFileUpload() {
+            if (!getActiveBucket()) {
+                showToast('Pilih atau buat bucket terlebih dahulu.', 'error');
+                return;
+            }
+            document.getElementById('fileInput').click();
+        }
+
+        function handleFileSelect(event) {
+            const files = Array.from(event.target.files || []);
+            processUploadedFiles(files);
+            event.target.value = '';
+        }
+
+        function processUploadedFiles(files) {
+            const bucket = getActiveBucket();
+            if (!bucket || files.length === 0) return;
+
+            let uploadedCount = 0;
+            let rejectedCount = 0;
+
+            files.forEach(file => {
+                const ext = (file.name.split('.').pop() || '').toLowerCase();
+                if (!ALLOWED_EXTENSIONS.includes(ext)) {
+                    rejectedCount++;
+                    return;
+                }
+
+                const id = 'f-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+                const newFile = {
+                    id,
+                    name: file.name,
+                    folder: activeFolder,
+                    size: file.size || 1024,
+                    type: ext,
+                    uploadedAt: formatNow()
+                };
+
+                // Simpan preview sementara jika gambar
+                if (['jpg', 'jpeg'].includes(ext)) {
+                    sessionBlobUrls.set(id, URL.createObjectURL(file));
+                }
+
+                bucket.files.unshift(newFile);
+                uploadedCount++;
+            });
+
+            if (uploadedCount > 0) {
+                saveStateToStorage();
+                renderAll();
+                const dest = activeFolder ? `${bucket.name}/${activeFolder}` : bucket.name;
+                showToast(`${uploadedCount} file berhasil diunggah ke ${dest}.`, 'success');
+            }
+            if (rejectedCount > 0) {
+                showToast(`${rejectedCount} file ditolak (hanya PDF, DOCX, XLSX, JPG/JPEG).`, 'error');
+            }
+        }
+
+        // Setup Drag & Drop Events
+        const dropZone = document.getElementById('dropZone');
+        ['dragenter', 'dragover'].forEach(evtName => {
+            dropZone.addEventListener(evtName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                dropZone.classList.add('drag-active');
+            });
+        });
+        ['dragleave', 'drop'].forEach(evtName => {
+            dropZone.addEventListener(evtName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                dropZone.classList.remove('drag-active');
+            });
+        });
+        dropZone.addEventListener('drop', (e) => {
+            const files = Array.from(e.dataTransfer.files || []);
+            processUploadedFiles(files);
+        });
+
+        // ============================================================
+        // PENCARIAN
+        // ============================================================
+        function handleSearch(value) {
+            searchQuery = value;
+            renderContent();
+        }
+
+        function clearSearch() {
+            searchQuery = '';
+            document.getElementById('searchInput').value = '';
+            renderContent();
+        }
+
+        function syncSearchAllToggle(checked) {
+            document.getElementById('searchAllToggle').checked = checked;
+            renderContent();
+        }
+
+        // ============================================================
+        // PREVIEW / DETAIL FILE
+        // ============================================================
+        function openPreview(bucketName, fileId) {
+            const bucket = state.buckets.find(b => b.name === bucketName);
+            if (!bucket) return;
+            const file = bucket.files.find(f => f.id === fileId);
+            if (!file) return;
+
+            const vis = getFileVisual(file.type);
+            const iconBox = document.getElementById('previewIconBox');
+            iconBox.className = `p-2 rounded-lg shrink-0 ${vis.bg} ${vis.text}`;
+            iconBox.innerHTML = `<i data-lucide="${vis.icon}" class="w-5 h-5"></i>`;
+
+            document.getElementById('previewFileName').textContent = file.name;
+            document.getElementById('previewPath').textContent = file.folder
+                ? `${bucketName}/${file.folder}/${file.name}`
+                : `${bucketName}/${file.name}`;
+            document.getElementById('previewType').textContent = file.type;
+            document.getElementById('previewSize').textContent = formatBytes(file.size);
+            document.getElementById('previewDate').textContent = file.uploadedAt || '-';
+
+            const previewContent = document.getElementById('previewContent');
+            if (sessionBlobUrls.has(file.id)) {
+                previewContent.innerHTML = `
+                    <div class="rounded-lg overflow-hidden border border-slate-200 bg-slate-100 flex items-center justify-center max-h-60">
+                        <img src="${sessionBlobUrls.get(file.id)}" alt="${escapeHtml(file.name)}" class="max-h-60 w-auto object-contain">
+                    </div>
+                `;
+            } else {
+                previewContent.innerHTML = `
+                    <div class="rounded-lg border border-dashed border-slate-300 bg-slate-50 py-8 px-4 text-center">
+                        <div class="inline-flex p-3 rounded-full ${vis.bg} ${vis.text} mb-2">
+                            <i data-lucide="${vis.icon}" class="w-7 h-7"></i>
+                        </div>
+                        <p class="text-sm font-medium text-slate-700">Pratinjau metadata objek cloud</p>
+                        <p class="text-xs text-slate-400 mt-1">File tersimpan secara simulasi di Bucket Storage.</p>
+                    </div>
+                `;
+            }
+
+            openModal('previewModal');
+            lucide.createIcons();
+        }
+
+        // ============================================================
+        // RESET DATA DEMO
+        // ============================================================
+        function openResetConfirmModal() {
+            openModal('resetDemoModal');
+        }
+
+        function confirmResetDemo() {
+            sessionBlobUrls.clear();
+            state = createInitialDemoData();
+            saveStateToStorage(state);
+            activeBucketName = state.buckets[0].name;
+            activeFolder = '';
+            searchQuery = '';
+            document.getElementById('searchInput').value = '';
+            closeModal('resetDemoModal');
+            renderAll();
+            showToast('Data demo berhasil dikembalikan ke kondisi awal.', 'success');
+        }
+
+        // ============================================================
+        // MODAL, SIDEBAR MOBILE & TOAST HELPERS
+        // ============================================================
+        function openModal(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        function toggleMobileSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const backdrop = document.getElementById('sidebarBackdrop');
+            sidebar.classList.toggle('-translate-x-full');
+            backdrop.classList.toggle('hidden');
+        }
+
+        function closeMobileSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const backdrop = document.getElementById('sidebarBackdrop');
+            sidebar.classList.add('-translate-x-full');
+            backdrop.classList.add('hidden');
+        }
+
+        document.getElementById('mobileMenuBtn').addEventListener('click', toggleMobileSidebar);
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const colorClasses = type === 'error'
+                ? 'bg-red-600 text-white'
+                : 'bg-slate-900 text-white';
+
+            toast.className = `pointer-events-auto px-4 py-3 rounded-lg shadow-lg text-xs font-medium flex items-center gap-2 transition-all duration-300 ${colorClasses}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(8px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // Inisialisasi saat halaman dimuat
+        renderAll();
+    </script>
+</body>
+</html>
